@@ -6,7 +6,7 @@
 <h1>Remove Player</h1>
 
 <div class="alert alert-warning">
-    Are you sure you want to remove <strong>@Model.FullName</strong> (@Model.Position)?
+    Are you sure you want to remove <strong>@Model.FullName</strong> (handicap @Model.Handicap.ToString("0.0"))?
 </div>
 
 <form asp-action="Delete" asp-route-id="@Model.Id" method="post">

@@ -15,9 +15,9 @@
     </div>
 </div>
 <div class="mb-3">
-    <label asp-for="Position" class="form-label"></label>
-    <input asp-for="Position" class="form-control" />
-    <span asp-validation-for="Position" class="text-danger"></span>
+    <label asp-for="Handicap" class="form-label"></label>
+    <input asp-for="Handicap" class="form-control" step="0.1" min="0" max="54" />
+    <span asp-validation-for="Handicap" class="text-danger"></span>
 </div>
 <div class="mb-3">
     <label asp-for="TeamId" class="form-label"></label>

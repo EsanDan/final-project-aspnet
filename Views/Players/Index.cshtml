@@ -1,7 +1,6 @@
 @model IEnumerable<LeagueManager.Models.Player>
 @{
     ViewData["Title"] = "Players";
-    var teamNames = ViewBag.TeamNames as Dictionary<int, string> ?? new();
 }
 
 <h1>Players</h1>
@@ -25,7 +24,7 @@
     <thead>
         <tr>
             <th>Name</th>
-            <th>Position</th>
+            <th>Handicap</th>
             <th>Team</th>
             <th></th>
         </tr>
@@ -35,11 +34,9 @@
         {
             <tr>
                 <td>@p.FullName</td>
-                <td>@p.Position</td>
+                <td>@p.Handicap.ToString("0.0")</td>
                 <td>
-                    <a asp-controller="Teams" asp-action="Details" asp-route-id="@p.TeamId">
-                        @(teamNames.TryGetValue(p.TeamId, out var name) ? name : "—")
-                    </a>
+                    <a asp-controller="Teams" asp-action="Details" asp-route-id="@p.TeamId">@(p.Team?.Name ?? "—")</a>
                 </td>
                 <td class="text-end">
                     <a asp-action="Edit" asp-route-id="@p.Id">Edit</a> |

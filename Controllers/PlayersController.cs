@@ -1,80 +1,96 @@
+using LeagueManager.Data;
 using LeagueManager.Models;
-using LeagueManager.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.EntityFrameworkCore;
 
 namespace LeagueManager.Controllers;
 
 public class PlayersController : Controller
 {
-    private readonly LeagueRepository _repo;
+    private readonly GolfContext _context;
 
-    public PlayersController(LeagueRepository repo)
+    // GolfContext is injected by the DI container (registered in Program.cs)
+    public PlayersController(GolfContext context)
     {
-        _repo = repo;
+        _context = context;
     }
 
     // GET: /Players  or  /Players?teamId=2
-    public IActionResult Index(int? teamId)
+    public async Task<IActionResult> Index(int? teamId)
     {
-        ViewBag.TeamFilter = new SelectList(_repo.GetTeams(), nameof(Team.Id), nameof(Team.Name), teamId);
-        ViewBag.TeamNames = _repo.GetTeams().ToDictionary(t => t.Id, t => t.Name);
-        return View(_repo.GetPlayers(teamId));
+        var query = _context.Players.Include(p => p.Team).AsQueryable();
+        if (teamId is not null)
+        {
+            query = query.Where(p => p.TeamId == teamId);
+        }
+
+        ViewBag.TeamFilter = await TeamListAsync(teamId);
+        return View(await query.OrderBy(p => p.Handicap).ToListAsync());
     }
 
     // GET: /Players/Create
-    public IActionResult Create()
+    public async Task<IActionResult> Create()
     {
-        LoadTeams();
+        ViewBag.Teams = await TeamListAsync();
         return View(new Player());
     }
 
     // POST: /Players/Create
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public IActionResult Create(Player player)
+    public async Task<IActionResult> Create(Player player)
     {
-        ValidateTeam(player);
+        await ValidateTeamAsync(player);
         if (!ModelState.IsValid)
         {
-            LoadTeams(player.TeamId);
+            ViewBag.Teams = await TeamListAsync(player.TeamId);
             return View(player);
         }
-        _repo.AddPlayer(player);
+        _context.Players.Add(player);
+        await _context.SaveChangesAsync();
         TempData["Message"] = $"Player '{player.FullName}' added.";
         return RedirectToAction(nameof(Index));
     }
 
     // GET: /Players/Edit/5
-    public IActionResult Edit(int id)
+    public async Task<IActionResult> Edit(int id)
     {
-        var player = _repo.GetPlayer(id);
+        var player = await _context.Players.FindAsync(id);
         if (player is null) return NotFound();
-        LoadTeams(player.TeamId);
+        ViewBag.Teams = await TeamListAsync(player.TeamId);
         return View(player);
     }
 
     // POST: /Players/Edit/5
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public IActionResult Edit(int id, Player player)
+    public async Task<IActionResult> Edit(int id, Player player)
     {
         if (id != player.Id) return BadRequest();
-        ValidateTeam(player);
+        await ValidateTeamAsync(player);
         if (!ModelState.IsValid)
         {
-            LoadTeams(player.TeamId);
+            ViewBag.Teams = await TeamListAsync(player.TeamId);
             return View(player);
         }
-        if (!_repo.UpdatePlayer(player)) return NotFound();
+
+        var existing = await _context.Players.FindAsync(id);
+        if (existing is null) return NotFound();
+        existing.FirstName = player.FirstName;
+        existing.LastName = player.LastName;
+        existing.Handicap = player.Handicap;
+        existing.TeamId = player.TeamId;
+        await _context.SaveChangesAsync();
+
         TempData["Message"] = $"Player '{player.FullName}' updated.";
         return RedirectToAction(nameof(Index));
     }
 
     // GET: /Players/Delete/5
-    public IActionResult Delete(int id)
+    public async Task<IActionResult> Delete(int id)
     {
-        var player = _repo.GetPlayer(id);
+        var player = await _context.Players.FindAsync(id);
         if (player is null) return NotFound();
         return View(player);
     }
@@ -82,21 +98,25 @@ public class PlayersController : Controller
     // POST: /Players/Delete/5
     [HttpPost, ActionName("Delete")]
     [ValidateAntiForgeryToken]
-    public IActionResult DeleteConfirmed(int id)
+    public async Task<IActionResult> DeleteConfirmed(int id)
     {
-        if (!_repo.DeletePlayer(id)) return NotFound();
+        var player = await _context.Players.FindAsync(id);
+        if (player is null) return NotFound();
+        _context.Players.Remove(player);
+        await _context.SaveChangesAsync();
         TempData["Message"] = "Player removed.";
         return RedirectToAction(nameof(Index));
     }
 
-    private void LoadTeams(int? selected = null)
+    private async Task<SelectList> TeamListAsync(int? selected = null)
     {
-        ViewBag.Teams = new SelectList(_repo.GetTeams(), nameof(Team.Id), nameof(Team.Name), selected);
+        var teams = await _context.Teams.OrderBy(t => t.Name).ToListAsync();
+        return new SelectList(teams, nameof(Team.Id), nameof(Team.Name), selected);
     }
 
-    private void ValidateTeam(Player player)
+    private async Task ValidateTeamAsync(Player player)
     {
-        if (_repo.GetTeam(player.TeamId) is null)
+        if (!await _context.Teams.AnyAsync(t => t.Id == player.TeamId))
         {
             ModelState.AddModelError(nameof(Player.TeamId), "Please choose a valid team.");
         }

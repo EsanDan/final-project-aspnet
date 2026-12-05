@@ -17,4 +17,6 @@ public class Team
 
     [Range(0, 100)]
     public int Losses { get; set; }
+
+    public List<Player> Players { get; set; } = new();
 }
