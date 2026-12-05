@@ -18,6 +18,18 @@ public class HomeController : Controller
         return View();
     }
 
+    // GET: /Home/AboutGolf
+    public IActionResult AboutGolf()
+    {
+        return View();
+    }
+
+    // GET: /Home/AboutMe
+    public IActionResult AboutMe()
+    {
+        return View();
+    }
+
     public IActionResult Privacy()
     {
         return View();
